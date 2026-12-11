@@ -123,6 +123,7 @@
             event.preventDefault();
 
             let deleteUrl = $(this).attr('href');
+            let $table = $(this).closest('table.dataTable');
 
             Swal.fire({
                 title: 'Are you sure?',
@@ -147,6 +148,20 @@
                                     data.message,
                                     'success'
                                 )
+
+                                if ($table.length && $.fn.dataTable && $.fn.dataTable.isDataTable($table)) {
+                                    let dt = $table.DataTable();
+                                    let settings = dt.settings()[0];
+                                    if (settings && (settings.ajax != null || settings.sAjaxSource != null)) {
+                                        dt.ajax.reload(function() {
+                                            if (dt.rows({ page: 'current' }).count() === 0 && dt.page() > 0) {
+                                                dt.page('previous').draw('page');
+                                            }
+                                        }, false);
+                                        return;
+                                    }
+                                }
+
                                 window.location.reload();
                             }else if (data.status == 'error'){
                                 Swal.fire(
