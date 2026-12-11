@@ -46,21 +46,31 @@ class ProductController extends Controller
      */
     public function store(ProductRequest $request)
     {
+        $vendor = Auth::user()->vendor?->id;
+        abort_if(! $vendor, 403, 'Vendor profile not found.');
+
         $imageInput = $request->hasFile('thumb_image') ? 'thumb_image' : 'image';
         $path = $this->uploadImage($request, $imageInput, 'uploads/products') ?? $this->uploadImage($request, 'image', 'uploads');
         $slug = Str::slug($request->name);
-        $vendor = Auth::user()->vendor->id;
         $is_approved = 1;
 
         $data = array_merge(
             $request->validated(),
             ['slug' => $slug],
-            ['thumb_image' => $path],
+            ['thumb_image' => $path ?? $request->validated('thumb_image')],
             ['vendor_id' => $vendor],
             ['is_approved' => $is_approved]
         );
 
-        app(ProductRepositoryInterface::class)->create($data);
+        try {
+            app(ProductRepositoryInterface::class)->create($data);
+        } catch (\Throwable $e) {
+            if ($path) {
+                $this->deleteImage($path);
+            }
+
+            throw $e;
+        }
 
         toastr()->success('Product Added Successfully!');
         return redirect()->route('admin.products.index');

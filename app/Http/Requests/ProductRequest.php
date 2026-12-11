@@ -22,16 +22,16 @@ class ProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'image' => ['nullable', 'image', 'max:3000'],
+            'image' => ['required_without:thumb_image', 'nullable', 'image', 'max:3000'],
             'thumb_image' => ['nullable'],
             'name' => ['required', 'max:200'],
-            'category' => ['nullable'],
+            'category' => ['required_without:category_id'],
             'category_id' => ['nullable'],
             'sub_category' => ['nullable'],
             'sub_category_id' => ['nullable'],
             'child_category' => ['nullable'],
             'child_category_id' => ['nullable'],
-            'brand' => ['nullable'],
+            'brand' => ['required_without:brand_id'],
             'brand_id' => ['nullable'],
             'price' => ['required'],
             'qty' => ['required'],
