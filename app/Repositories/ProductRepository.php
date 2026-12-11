@@ -29,10 +29,10 @@ class ProductRepository implements ProductRepositoryInterface
 
     public function getBySlug($slug)
     {
-        return Product::with(['vendor', 'category' , 'variants' , 'galleryImages', 'brand'])->where('slug', $slug)->where('status', 1)->first();
+        return Product::with(['vendor', 'category', 'variants', 'galleryImages', 'brand'])->where('slug', $slug)->where('status', 1)->first();
     }
 
-    public function update($data , $id)
+    public function update($data, $id)
     {
         $product = Product::findOrFail($id);
         $product->update($this->formatData($data));
@@ -44,12 +44,12 @@ class ProductRepository implements ProductRepositoryInterface
         Product::findOrFail($id)->delete();
     }
 
-    public function updateStatus( $data, $id )
+    public function updateStatus($data, $id)
     {
-        Product::find($id)->update( $data );
+        Product::find($id)->update($data);
     }
 
-    public function updateApproval($data , $id)
+    public function updateApproval($data, $id)
     {
         $product = Product::find($id);
         $product->update($data);
@@ -59,29 +59,30 @@ class ProductRepository implements ProductRepositoryInterface
     {
         return Product::withAvg('reviews', 'rating')->withCount('reviews')
             ->with(['variants', 'category', 'productImageGalleries'])
-            ->where(['product_type'=> $type , 'is_approved'=>1, 'status'=>1])
+            ->where(['product_type' => $type, 'is_approved' => 1, 'status' => 1])
             ->orderBy('id', 'DESC')->take(8)->get();
     }
 
     protected function formatData(array $data): array
     {
-        if (isset($data['category']) && !isset($data['category_id'])) {
-            $data['category_id'] = $data['category'];
-            unset($data['category']);
+        $map = [
+            'category' => 'category_id',
+            'sub_category' => 'sub_category_id',
+            'child_category' => 'child_category_id',
+            'brand' => 'brand_id',
+        ];
+
+        foreach ($map as $inputKey => $columnKey) {
+            if (array_key_exists($inputKey, $data)) {
+                if (!array_key_exists($columnKey, $data) || is_null($data[$columnKey])) {
+                    $data[$columnKey] = $data[$inputKey];
+                }
+                unset($data[$inputKey]);
+            }
         }
-        if (isset($data['sub_category']) && !isset($data['sub_category_id'])) {
-            $data['sub_category_id'] = $data['sub_category'];
-            unset($data['sub_category']);
-        }
-        if (isset($data['child_category']) && !isset($data['child_category_id'])) {
-            $data['child_category_id'] = $data['child_category'];
-            unset($data['child_category']);
-        }
-        if (isset($data['brand']) && !isset($data['brand_id'])) {
-            $data['brand_id'] = $data['brand'];
-            unset($data['brand']);
-        }
+
         unset($data['image']);
+
         return $data;
     }
 }
