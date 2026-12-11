@@ -23,6 +23,9 @@ class ProductDataTable extends DataTable
     public function dataTable(QueryBuilder $query): EloquentDataTable
     {
         return (new EloquentDataTable($query))
+            ->addColumn('checkbox', function($query){
+                return '<input type="checkbox" class="product-checkbox" value="'.$query->id.'" style="cursor: pointer; width: 16px; height: 16px;">';
+            })
             ->addColumn('action', function($query){
                 $editBtn = "<a href='".route('admin.products.edit', $query->id)."' class='btn btn-primary'><i class='far fa-edit'></i></a>";
                 $deleteBtn = "<a href='".route('admin.products.destroy', $query->id)."' class='btn btn-danger ml-2 delete-item'><i class='far fa-trash-alt'></i></a>";
@@ -76,7 +79,7 @@ class ProductDataTable extends DataTable
                 }
                 return $button;
             })
-            ->rawColumns(['image', 'type', 'status', 'action'])
+            ->rawColumns(['checkbox', 'image', 'type', 'status', 'action'])
             ->setRowId('id');
     }
 
@@ -98,7 +101,7 @@ class ProductDataTable extends DataTable
                     ->columns($this->getColumns())
                     ->minifiedAjax()
                     //->dom('Bfrtip')
-                    ->orderBy(0)
+                    ->orderBy(1)
                     ->selectStyleSingle()
                     ->buttons([
                         Button::make('excel'),
@@ -116,7 +119,12 @@ class ProductDataTable extends DataTable
     public function getColumns(): array
     {
         return [
-
+            Column::computed('checkbox')
+                ->title('<input type="checkbox" id="select-all-products" style="cursor: pointer; width: 16px; height: 16px;">')
+                ->exportable(false)
+                ->printable(false)
+                ->width(30)
+                ->addClass('text-center'),
             Column::make('id'),
             Column::make('image'),
             Column::make('name'),

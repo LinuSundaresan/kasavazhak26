@@ -14,6 +14,7 @@ use App\Interfaces\OrderProductRepositoryInterface;
 use App\Interfaces\ProductImageGalleryRepositoryInterface;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Interfaces\ProductVariantRepositoryInterface;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use App\Traits\ImageUploadTrait;
 use Illuminate\Support\Facades\Auth;
@@ -126,28 +127,93 @@ class ProductController extends Controller
     {
         $product = app(ProductRepositoryInterface::class)->getById($id);
 
-        if (app(OrderProductRepositoryInterface::class)->getByProductId($product->id)->count() > 0) {
+        if (! $this->deleteProductResources($product)) {
             return response(['status' => 'error', 'message' => "This product have orders can't delete it."]);
         }
 
-        $this->deleteImage($product->thumb_image);
+        return response(['status' => 'success', 'message' => 'Product deleted successfully!']);
+    }
 
-        $galleryImages = app(ProductImageGalleryRepositoryInterface::class)->getAllGaleryByProductId($id);
+    /**
+     * Remove multiple products from storage.
+     */
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
 
-        foreach ($galleryImages as $image) {
-            $this->deleteImage($image->image);
+        $productRepository = app(ProductRepositoryInterface::class);
+        $deletedCount = 0;
+        $skippedCount = 0;
+
+        foreach ($validated['ids'] as $id) {
+            $product = Product::find($id);
+
+            if (! $product) {
+                continue;
+            }
+
+            if ($this->deleteProductResources($product, $productRepository)) {
+                $deletedCount++;
+            } else {
+                $skippedCount++;
+            }
         }
 
-        $variants = app(ProductVariantRepositoryInterface::class)->getProductVariantsByProduct($id);
+        if ($deletedCount === 0 && $skippedCount > 0) {
+            return response([
+                'status' => 'error',
+                'message' => "Selected product(s) have orders and can't be deleted.",
+            ]);
+        }
+
+        if ($deletedCount === 0) {
+            return response([
+                'status' => 'error',
+                'message' => 'No matching products found to delete.',
+            ]);
+        }
+
+        $message = $skippedCount > 0
+            ? "{$deletedCount} product(s) deleted. {$skippedCount} product(s) skipped because they have orders."
+            : "{$deletedCount} product(s) deleted successfully!";
+
+        return response(['status' => 'success', 'message' => $message]);
+    }
+
+    /**
+     * Delete a product and its associated images and variants unless it has orders.
+     */
+    protected function deleteProductResources(Product $product, ?ProductRepositoryInterface $productRepository = null): bool
+    {
+        if (app(OrderProductRepositoryInterface::class)->getByProductId($product->id)->count() > 0) {
+            return false;
+        }
+
+        if (! empty($product->thumb_image)) {
+            $this->deleteImage($product->thumb_image);
+        }
+
+        $galleryImages = app(ProductImageGalleryRepositoryInterface::class)->getAllGaleryByProductId($product->id);
+
+        foreach ($galleryImages as $image) {
+            if (! empty($image->image)) {
+                $this->deleteImage($image->image);
+            }
+        }
+
+        $variants = app(ProductVariantRepositoryInterface::class)->getProductVariantsByProduct($product->id);
 
         foreach ($variants as $variant) {
             $variant->productVariantItems()->delete();
             $variant->delete();
         }
 
-        app(ProductRepositoryInterface::class)->delete($id);
+        ($productRepository ?? app(ProductRepositoryInterface::class))->delete($product->id);
 
-        return response(['status' => 'success', 'message' => 'Product deleted successfully!']);
+        return true;
     }
 
     /**
